@@ -91,13 +91,13 @@ Source spec: [spec/SPEC-core-backend.md](../spec/SPEC-core-backend.md)
 **Description:** Migrate `AppState`, `Settle` session settlement helpers, and `DiscordRpc` (`PresenceContext`, `resolve_placeholders`, custom/default activity builders) into `crates/poketto-core` with zero Tauri coupling, preserving all existing tests and adding TDD coverage for `AppState::new(...)`.
 
 **Acceptance criteria:**
-- [ ] `AppState` holds `running_game`, `settings`, `vn_mem_cache`, `char_mem_cache`, `wine_versions`, shared `reqwest::Client`, and `DiscordRpc`
-- [ ] All `settle_running_slot`, `is_current_slot`, `resolve_placeholders`, and Discord presence unit tests pass
-- [ ] Zero `tauri` imports exist in `state.rs` or `discord.rs`
+- [x] `AppState` holds `running_game`, `settings`, `vn_mem_cache`, `char_mem_cache`, `wine_versions`, shared `reqwest::Client`, and `DiscordRpc`
+- [x] All `settle_running_slot`, `is_current_slot`, `resolve_placeholders`, and Discord presence unit tests pass
+- [x] Zero `tauri` imports exist in `state.rs` or `discord.rs`
 
 **Verification:**
-- [ ] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml state && cargo test --manifest-path crates/poketto-core/Cargo.toml discord`
-- [ ] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
+- [x] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml state && cargo test --manifest-path crates/poketto-core/Cargo.toml discord`
+- [x] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
 
 **Dependencies:** Task 1, Task 2
 

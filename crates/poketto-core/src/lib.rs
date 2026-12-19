@@ -1,8 +1,10 @@
 pub mod database;
+pub mod discord;
 pub mod error;
 pub mod events;
 pub mod logging;
 pub mod models;
+pub mod state;
 
 use std::path::{Path, PathBuf};
 
