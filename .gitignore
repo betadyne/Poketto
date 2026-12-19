@@ -8,6 +8,7 @@ src-tauri/target
 crates/*/target
 .nsh/
 nsh-app/.nsh/
+nsh-app/target
 nsh-app/ext/*/target
 ext/*/target
 src-tauri/gen/schemas
