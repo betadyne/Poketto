@@ -4,22 +4,34 @@ Scope: This file governs the entire repository.
 
 ## Project Overview
 
-**Poketto** is a cross-platform Visual Novel Game Launcher built on
-**Tauri v2 + SolidJS + Rust**:
+**Poketto** is a cross-platform Visual Novel Game Launcher currently
+migrating on branch `feature/nsh-migration` from **Tauri v2 + SolidJS +
+Rust** to **Longbridge NSH `v0.10.1` (mixed TSX + Rust `nshm`)**:
 
-- **Frontend**: SolidJS + TypeScript + Tailwind CSS v4 (`src/`, Vite);
-  icons from `@tabler/icons-solidjs` (Tabler set, SolidJS port). This is
-  NOT React: there are no `react`, `react-dom`, or `@tabler/icons-react`
-  dependencies (React icon components do not render in SolidJS); UI
-  primitives are SolidJS (`createSignal`, `createMemo`, `For`, `Show`,
-  `@solidjs/router`)
-- **Backend**: Rust in `src-tauri/` (Tokio async runtime, SQLite library
-  store via `rusqlite` `bundled`, JSON settings). There is no `redb` or
-  `bincode` dependency.
-- **APIs**: VNDB API integration (search, details, characters, user list),
-  Discord Rich Presence
-- **Targets**: Linux (Wayland/X11) and Windows (NSIS installer +
-  auto-updater)
+- **Shared Rust Core (`crates/poketto-core/`)**: Tauri-free and NSH-free
+  domain library crate (SQLite via `rusqlite` `bundled`, atomic JSON
+  settings/playtime, 5 MiB rotating file logger, host-agnostic
+  `EventSink`, VNDB API + 2-tier cache, Discord Rich Presence, Linux
+  Wine/Proton runner/prefix management, and process/Steam session
+  tracking). Single source of truth during coexistence and after cutover.
+- **Current Desktop Shell (coexistence until cutover)**:
+  - **Frontend (`src/`)**: SolidJS + TypeScript + Tailwind CSS v4 (Vite);
+    icons from `@tabler/icons-solidjs`. Not React (`react`, `react-dom`,
+    and `@tabler/icons-react` are absent).
+  - **Tauri Host (`src-tauri/`)**: Remains buildable and verifiable until
+    final cutover in `updater-and-release`, delegating backend logic to
+    `crates/poketto-core` (with optional Cargo feature `specta`).
+- **Target Desktop Shell (`nsh-bridge` onward)**:
+  - Longbridge **NSH `v0.10.1`** mixed TSX + Rust (`nsh.json`, `App.tsx`,
+    `ext/poketto-native` `nshm` crate calling `crates/poketto-core`),
+    targeting 1:1 visual parity with Poketto's light theme (`#000080`
+    accent, `Nunito` / `Nunito Sans` / `JetBrains Mono`, Tabler SVG
+    icons, custom hidden `<TitleBar>`).
+- **APIs**: VNDB Kana API (search, details, characters, auth, user list
+  status/votes), Discord Rich Presence.
+- **Target Platforms (V1)**: Desktop Linux (GTK 4.14+ for NSH,
+  Wayland/X11, Wine/Proton/Steam) and Windows (Win32/Direct2D for NSH,
+  native `.exe` & Steam). macOS, mobile, and Web are deferred to V2.
 
 There is no Slint code in this repository. NEVER introduce `.slint` files,
 Slint dependencies, Slint callbacks, or Slint-Rust bridges here; the Slint
@@ -36,163 +48,206 @@ rewrite lives in a separate repository.
 ## Reading Order
 
 1. This file (`AGENTS.md`)
-2. `./PRD.md` (product spec, data architecture, IPC contract, roadmap)
-3. `src-tauri/src/lib.rs` (backend entry: state init, command registry,
-   plugin wiring)
-4. `src-tauri/src/models.rs` + `src-tauri/src/database.rs` (domain types,
-   `AppDatabase` SQLite layer, JSON settings stores)
-5. `src/App.tsx` (frontend root: router, providers, overlays)
-
-## Installed Agent Skills
-
-- `rust` (`.agents/skills/rust`) - Idiomatic Rust guidance for backend
-  work in `src-tauri/`, including the `rusqlite` storage layer. There
-  are no Slint-specific skills in this repo.
+2. Local planning specs if present on disk (`spec/capability-map.md`,
+   `spec/SPEC-*.md`, `tasks/plan.md`, `tasks/todo.md` — gitignored,
+   local-only)
+3. `crates/poketto-core/src/lib.rs` (shared core entry: `DataPaths`,
+   domain exports, `EventSink`, persistence, logging, state, integrations)
+4. `src-tauri/src/lib.rs` (legacy Tauri coexistence host & `tauri-specta`
+   command registry until cutover)
+5. `src/App.tsx` (current SolidJS frontend root until NSH UI cutover)
 
 ## Intent & Principles
 
-- **SOLID, KISS, YAGNI** - Keep it simple and avoid over-engineering
+- **SOLID, KISS, YAGNI** - Keep it simple and avoid over-engineering.
+- **One-Version Rule** - Put shared domain logic once in
+  `crates/poketto-core`; never duplicate business logic across hosts.
 - **Cross-platform first**: Linux (Wine/Proton) and Windows paths must
   both be considered; gate Linux-only code with
-  `#[cfg(target_os = "linux")]`
+  `#[cfg(target_os = "linux")]`.
 - **Offline-capable**: Core library/launch flows work without internet;
-  VNDB failures degrade to cached data with a clear English message
-- **Testability**: Pure functions where possible (`src/utils/` is the
-  frontend example with vitest coverage)
-- **Clarity**: Idiomatic naming, minimal comments
+  VNDB failures degrade to cached data with a clear English message.
+- **Testability & TDD**: Write failing tests first (Red-Green-Refactor)
+  for behavioral/logic work (`crates/poketto-core` via `cargo test`,
+  `src/utils/` via `vitest`, and NSH TSX/bridge flows via `nsh test` once
+  `nsh-bridge` lands).
+- **Clarity**: Idiomatic naming, zero code comments.
 
 ## Expectations for Agents/Contributors
 
-- Keep changes small and focused; one feature per PR
-- Run the gates covering what you touched before committing (see
-  Development Commands)
-- NEVER hand-edit `src/bindings.ts`: it is generated by tauri-specta on
-  debug builds
-- NEVER add features, fix bugs, or regenerate bindings outside the
-  `src/` + `src-tauri/` contract described here
+- Keep changes small, focused, and strictly scoped to the active task.
+- Run all verification gates covering touched crates/packages before
+  committing (see Development Commands).
+- NEVER hand-edit `src/bindings.ts` during Tauri coexistence: it is
+  generated by `tauri-specta` on debug builds.
+- Keep `crates/poketto-core` 100% free of `tauri*` and `nsh*`
+  dependencies.
+- NEVER force-add or commit gitignored local-only files (`spec/`,
+  `tasks/`, `tools/`, `PRD.md`, `SPEC*.md`, `skills-lock.json`,
+  `.agents/`, `.claude/`, `.gemini/`, `.codex/`, `.cursor/`,
+  `CLAUDE.md`).
 
 ## Code Organization
 
 ```text
 poketto/
-├── src/                        # SolidJS frontend (routes, components, context)
+├── crates/
+│   └── poketto-core/           # Tauri-free & NSH-free shared Rust backend crate
+│       ├── Cargo.toml          # Optional `specta` feature (coexistence only)
+│       └── src/
+│           ├── lib.rs          # DataPaths and core module exports
+│           ├── models.rs       # Domain types (cfg_attr specta::Type)
+│           ├── error.rs        # AppError, AppResult<T>, kind/message helpers
+│           ├── events.rs       # CoreEvent, EventSink, Noop/Recording sinks
+│           ├── database.rs     # AppDatabase (rusqlite WAL) + atomic JSON stores
+│           ├── logging.rs      # 5 MiB rotating file logger & tail reader
+│           ├── state.rs        # AppState, Settle session helpers
+│           ├── discord.rs      # DiscordRpc & placeholder resolver
+│           └── wine/           # #[cfg(target_os = "linux")] Wine/Proton helpers
+├── src/                        # Current SolidJS frontend (until NSH UI cutover)
 │   ├── api/                    # Typed invoke() wrappers per domain
 │   ├── types.ts                # Re-exports from bindings + local payloads
-│   └── bindings.ts             # Generated IPC contract (do not edit)
-├── src-tauri/                  # Rust backend (commands, models, db, wine)
+│   └── bindings.ts             # Generated Tauri IPC contract (do not edit)
+├── src-tauri/                  # Legacy Tauri host (thin adapter until cutover)
 │   ├── commands/               # IPC handlers per domain
-│   └── database.rs             # AppDatabase (rusqlite) + JSON settings stores
-├── public/                     # Static assets (icon.png, fonts)
-├── index.html                  # Vite entry
-├── vite.config.ts              # Solid + Tailwind plugin, Tauri dev server
+│   └── src/lib.rs              # Tauri state wiring + specta export
+├── public/                     # Static assets (icon.png, bundled fonts)
+├── scripts/                    # Local release packaging script
+├── index.html                  # Vite entry (legacy Tauri frontend)
+├── vite.config.ts              # Solid + Tailwind plugin (legacy frontend)
 └── package.json                # npm scripts: dev, build, tauri, test
 ```
 
+*(Planned in `nsh-bridge` onward: `nsh.json`, `App.tsx`, and
+`ext/poketto-native/` `nshm` crate calling `crates/poketto-core`.)*
+
 ### File Layout Rules
 
-- Backend domain modules stay grouped by feature under
-  `src-tauri/src/` (`commands/`, `wine/`); shared types live in
-  `models.rs`
-- Frontend follows existing colocations: `views/` per route,
-  `components/` shared UI, `context/` providers, `hooks/` reusable logic,
-  `api/` typed `invoke()` wrappers per domain (`games`, `vndb`,
-  `settings`, `wine`), `utils/` pure helpers with `*.test.ts` coverage
-- `src/types.ts` re-exports IPC shapes from `./bindings` (plus local
-  payloads such as `GameExitedPayload`); NEVER redeclare backend shapes
-  elsewhere
+- Shared Rust backend modules live in `crates/poketto-core/src/` grouped
+  by domain (`wine/`, and upcoming `services/`); shared types live in
+  `crates/poketto-core/src/models.rs`.
+- `src-tauri/` stays a thin Tauri IPC host during coexistence and must
+  not accumulate new business logic.
+- Current SolidJS frontend keeps its colocation (`views/`, `components/`,
+  `context/`, `hooks/`, `api/`, `utils/` with `*.test.ts`); `src/types.ts`
+  re-exports IPC shapes from `./bindings` without redeclaring them.
 
 ## Workflow & Quality
 
 ### Development Commands
 
 ```bash
+# Shared Rust core (always run with ~/.cargo/bin first in PATH)
+cargo check --manifest-path crates/poketto-core/Cargo.toml
+cargo check --manifest-path crates/poketto-core/Cargo.toml --all-features
+cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings
+cargo fmt --manifest-path crates/poketto-core/Cargo.toml --check
+cargo test --manifest-path crates/poketto-core/Cargo.toml --all-features
+
+# Legacy Tauri shell (coexistence verification until cutover)
 npm install
 npm run dev            # Vite frontend only
-npm run tauri dev      # Full desktop app
+npm run tauri dev      # Full Tauri desktop app
 npm test               # vitest run
-npm run build          # vite build ONLY (no tsc gate today; see roadmap)
-cd src-tauri && cargo check
-cd src-tauri && cargo clippy -- -D warnings
-cd src-tauri && cargo test
+npm run build          # vite build
+cargo check --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Run Rust commands through the rustup toolchain (`rust-toolchain.toml`,
-`~/.cargo/bin` first in `PATH`). System cargo with a version-skewed
-clippy (e.g. Fedora rustc 1.98 + clippy 1.95) fails with E0514; that is
-an environment bug, never a code bug.
+- Run Rust commands through the rustup toolchain (`rust-toolchain.toml`,
+  `~/.cargo/bin` first in `PATH`). System cargo with a version-skewed
+  clippy (e.g. Fedora rustc 1.98 + clippy 1.95) fails with E0514; that is
+  an environment bug, never a code bug.
+- NSH `v0.10.1` CLI (`~/.nsh/bin/nsh`) is used from `nsh-bridge` onward
+  (`nsh check`, `nsh test`, `nsh run --target desktop`, `nsh package`).
+  Linux desktop NSH targets require GTK 4.14+ development headers
+  (`gtk4-devel`).
 
-### OMP Tooling, Docs & Verification Gates
+### Tooling, Docs & Verification Gates
 
-- This repo is worked through the `oh-my-pi` (omp) harness. Use its
-  terminal for every fact a tool can answer (`cargo search`, `cargo
-  info`, file state); NEVER guess versions, APIs, or workspace state.
-- Before editing dependencies, check the highest stable release with
-  `cargo search <crate>` / `cargo info <crate>`; pin what you checked
-  and sync with `cargo update -p <crate>`.
-- Before implementing against a crate, read its official changelog and
-  API reference through the harness doc fetcher (`read` on `docs.rs` /
-  crate repo docs); apply the documented current idioms (`params!` /
-  `named_params!`, `conn.transaction()?`, `OptionalExtension`, one
-  shared `reqwest::Client`).
-- Every backend task ends with these gates, all green, in order:
-  `cargo check --manifest-path src-tauri/Cargo.toml`,
-  `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets`
-  with ZERO warnings,
-  `cargo fmt --check` clean on touched files,
-  `cargo test --manifest-path src-tauri/Cargo.toml`.
+- Always verify workspace state, crate versions, and APIs using terminal
+  tools (`cargo search`, `cargo info`, `cargo tree`) and official docs
+  (`docs.rs`, `nsh.dev`, upstream release notes); NEVER guess versions,
+  APIs, or file state.
+- Apply documented current idioms (`params!` / `named_params!`,
+  `conn.transaction()?`, `OptionalExtension`, one shared
+  `reqwest::Client`).
+- Every Rust backend task ends with all gates green, in order, for every
+  touched crate (`crates/poketto-core` and, when touched, `src-tauri`):
+  1. `cargo check` (both default features and `--all-features` on
+     `crates/poketto-core`)
+  2. `cargo clippy --all-targets -- -D warnings` (with `--all-features`
+     on `crates/poketto-core`) with ZERO warnings
+  3. `cargo fmt --check` clean
+  4. `cargo test` (with `--all-features` on `crates/poketto-core`)
+- Keep `crates/poketto-core` dependency graph verified free of `tauri`
+  and `nsh` (`cargo tree --manifest-path crates/poketto-core/Cargo.toml`).
 
 ### Dependency Rules
 
 - Frontend versions are pinned in `package.json` / `package-lock.json`;
-  backend versions are pinned in `src-tauri/Cargo.toml` /
-  `src-tauri/Cargo.lock`. NEVER use `"latest"`; unpinned versions break
-  reproducible builds.
-- Check crates.io for the newest stable release before touching a
-  version requirement; pin the checked version, then sync the lockfile.
+  Rust versions are pinned in `crates/poketto-core/Cargo.toml` /
+  `Cargo.lock` and `src-tauri/Cargo.toml` / `Cargo.lock`. NEVER use
+  `"latest"`; unpinned versions break reproducible builds.
+- Only declare dependencies actively used by a crate (Rust 1.100+ warns
+  on unused manifest dependencies).
 - Stability first: NEVER upgrade a dependency (major, minor, or
-  pre-release pin) just because a newer release exists. Hold every
-  update that breaks compilation, tests, lints, or the IPC contract;
-  revert it, do not fix-forward, unless the task explicitly approves
-  the migration.
-- When the official docs show a feature you need that only exists in a
-  newer version, STOP and report it instead of upgrading: name the
-  crate, the current vs needed version, the feature, and why it is
-  needed. Wait for an approved update plan before touching the
-  manifest.
-- Backend `Cargo.toml` MUST NOT gain path dependencies outside
-  `src-tauri/`.
-- The `discord-rich-presence` dependency is pinned to a git rev; do not
-  bump it to crates.io without verifying the IPC API still builds.
+  pre-release pin) just because a newer release exists. Hold every update
+  that breaks compilation, tests, lints, or the IPC contract; revert it
+  instead of fixing forward unless the task explicitly approves the
+  migration.
+- When official docs show a needed feature only in a newer crate version,
+  STOP and report it (crate, current vs needed version, feature, reason)
+  before touching the manifest.
+- In-repo path dependencies to `crates/poketto-core` are permitted (for
+  `src-tauri/` during coexistence and `ext/poketto-native/` for NSH).
+  Path dependencies outside the repository root are strictly forbidden.
+- The `discord-rich-presence` dependency is pinned to git rev
+  `cf51648ef0745da8c56d5da9a5e9d64135a1735c`; do not bump it to
+  crates.io without verifying the IPC API still builds.
 
 ### Error Handling
 
-- Fallible backend operations return `AppResult<T, AppError>`
-  (`src-tauri/src/error.rs`, `thiserror`). `AppError` serializes as
-  `{ kind, message }` for the frontend.
+- Fallible backend operations return `AppResult<T>` (`AppError`,
+  `thiserror`) from `crates/poketto-core/src/error.rs`.
+- `AppError` exposes `.kind()` and `.message()` for host bridges while
+  preserving `Display` and `Serialize` semantics for Tauri coexistence.
 - Add `From` impls for new error sources; keep user-facing messages in
   plain English.
 - Validate destructive inputs (game paths, wine binaries, VNDB tokens)
   and return `Validation` / `NotFound` / `AuthRequired` variants rather
   than panicking.
 
-### Database & Persistence Rules
+### Database, Logging & Event Persistence Rules
 
-- Stores: `poketto.db` (SQLite via `rusqlite` `bundled`: `games`,
-  `playtime_sessions`, `vndb_cache`, `schema_meta` tables; WAL mode,
-  `foreign_keys = ON`) plus `settings.json` and `daily_playtime.json`
-  (JSON).
-- All JSON writes go through `atomic_write` (temp file + rename); NEVER
-  write store files directly.
+- User data stores MUST stay backwards-compatible with existing installs
+  in `dirs::data_local_dir()/Poketto`: `poketto.db` (SQLite via
+  `rusqlite` `bundled`: `games`, `playtime_sessions`, `vndb_cache`,
+  `schema_meta`; WAL mode, `foreign_keys = ON`), `settings.json`, and
+  `daily_playtime.json`.
+- Standalone log file defaults to
+  `<data_local_dir>/Poketto/logs/Poketto.log` (`DataPaths::default()`),
+  formatted strictly as `[YYYY-MM-DD][HH:MM:SS][<target>][<LEVEL>]
+  <message>` with 5 MiB rotation (`Poketto.log` -> `Poketto.log.1`).
+- Parameterize disk paths through `DataPaths` (`DataPaths::for_dir` in
+  tests). Tests MUST NEVER read or mutate `~/.local/share/Poketto`.
+- All JSON writes go through `atomic_write` (temp file + `sync_all` +
+  rename); NEVER write store files directly.
 - Game reads/writes go through `AppDatabase` CRUD (`get_all_games`,
   `get_game_by_id`, `insert_game`, `update_game`, `delete_game`,
-  `add_playtime`); VNDB disk cache via `get_vndb_cache` /
-  `set_vndb_cache` (JSON payloads under `vn:` / `chars:` key prefixes).
+  `touch_last_played`, `add_playtime`); VNDB disk cache via
+  `get_vndb_cache` / `set_vndb_cache` (`vn:` / `chars:` prefixes).
 - Read caches in order: in-memory `HashMap` -> SQLite disk cache ->
   network; persist fresh network results to both cache layers.
 - Database open failure MUST fall back to in-memory storage, never crash
-  startup; `load_settings()` falls back to defaults.
+  startup; `load_settings_at()` falls back to defaults.
 - First run imports legacy `games.json` into SQLite exactly once
-  (`schema_meta` flag); the JSON file is then inert.
+  (`schema_meta` flag); corrupt legacy JSON is backed up beside the
+  source file.
+- Background lifecycle notifications (`GameExited`, `PlaytimeUpdated`)
+  flow through the host-agnostic `EventSink` trait (`CoreEvent`).
 - NEVER use `redb`: persistence is `rusqlite` (`bundled`, WAL) only.
 - Wide statements use `named_params!`; multi-statement writes run inside
   `conn.transaction()?` (rollback on early return/drop).
@@ -200,56 +255,59 @@ an environment bug, never a code bug.
   (`From<rusqlite::Error>` exists); NEVER scatter
   `.map_err(|e| e.to_string())`.
 
-### IPC Rules (Tauri Commands)
+### IPC & Host Bridge Rules
 
-- Every command is `#[tauri::command]` + `#[specta::specta]`, re-exported
-  from `src-tauri/src/commands/mod.rs`, registered in
-  `collect_commands![...]` in `lib.rs`, with its types added via
-  `.typ::<...>()`.
-- Debug builds regenerate `../src/bindings.ts`; commit the regenerated
-  file together with the backend change. NEVER edit it by hand.
-- Shared mutation goes through managed state: `AppState`
-  (`parking_lot::Mutex` fields; clone out of the lock before awaiting)
-  plus `AppDatabase` (`Mutex<rusqlite::Connection>`) for game rows and
-  cache entries. Commands take `State<AppState>`,
-  `State<AppDatabase>`, or both.
+- **Legacy Tauri (`src-tauri/`, coexistence only):** Every command is
+  `#[tauri::command]` + `#[specta::specta]`, re-exported from
+  `src-tauri/src/commands/mod.rs`, registered in `collect_commands![...]`
+  in `lib.rs`, with types exported via `.typ::<...>()`. Keep
+  `src/bindings.ts` unchanged unless the IPC contract intentionally
+  changes.
+- **Target NSH (`nsh-bridge` onward):** `ext/poketto-native` exposes
+  `crates/poketto-core` via `#[native_module]` async/sync methods and
+  `Callback` subscriptions; TypeScript declarations are generated by
+  `nsh check` and never hand-edited.
+- Shared mutable state uses `AppState` (`parking_lot::Mutex` fields;
+  clone out of locks before awaiting) plus `AppDatabase`
+  (`Mutex<rusqlite::Connection>`).
 - `wine_versions` starts empty and fills from a background scan thread
-  at startup; early runner queries may return empty until the scan
-  lands (`refresh_wine_versions` rescans on demand).
-- HTTP always goes through the single managed `reqwest::Client`
-  (`rustls` TLS, pooled, built once with User-Agent + timeouts); NEVER
-  construct a per-call client.
+  at startup (`refresh_wine_versions` rescans on demand).
+- HTTP always goes through the single shared `reqwest::Client` (`rustls`
+  TLS, pooled, built once with User-Agent + timeouts); NEVER construct a
+  per-call client.
 
 ### Frontend Rules
 
-- Consume backend types only from `./bindings`; do not redeclare IPC
-  shapes locally.
-- Global server state lives in context providers (`GameContext`,
-  `SettingsContext`, `VndbContext`); route-local filtering lives in
-  hooks (`useLibraryFilters`, `useUpdater`).
-- Pure logic (formatting, validation, blur gating, BBCode) lives in
-  `src/utils/` with vitest coverage; every new util ships with a test.
-- Styling is Tailwind utilities in JSX plus theme tokens in
-  `src/index.css` (`--color-*`); icons come ONLY from
-  `@tabler/icons-solidjs` (outline icons use `strokeWidth={1.5}`,
-  `*Filled` variants for primary/active states). NEVER introduce
-  `@tabler/icons-react` without an approved React migration
+- **Current SolidJS (`src/` during coexistence):** Consume backend types
+  only from `./bindings`; keep global state in `context/`, pure helpers
+  in `src/utils/` with `*.test.ts`, Tailwind + `--color-*` tokens in
+  `src/index.css`, and icons from `@tabler/icons-solidjs`.
+- **Target NSH TSX (`ui-foundation` onward):** Preserve 1:1 Poketto
+  visual tokens (`#FFFFFF`, `#EFF2EF`, `#000080` accent), bundled
+  `Nunito` / `Nunito Sans` / `JetBrains Mono` fonts, Tabler SVG icons,
+  and custom hidden desktop `<TitleBar>`; consume generated `nshm` types
+  and test via `nsh test` + pure util unit tests.
 
 ### Test Structure
 
 ```text
-src/utils/*.test.ts        # blur, formatters, validators
-src/api/wine.test.ts       # Wine invoke-wrapper unit tests
-src-tauri/src/models.rs    # domain unit tests (mod tests)
-src-tauri/src/database.rs  # AppDatabase CRUD/cache/playtime tests (in-memory)
+crates/poketto-core/src/   # Rust unit & integration tests (isolated DataPaths / in-memory SQLite)
+src-tauri/src/lib.rs       # Tauri specta export compatibility test (coexistence)
+src/utils/*.test.ts        # Frontend pure util tests (blur, character, formatters, presence, updates, validators)
+src/api/wine.test.ts       # Legacy Wine invoke-wrapper unit tests
 ```
 
 ### Code Quality Rules
 
-- Handle errors gracefully with user-friendly English messages
-- Never commit secrets or tokens (`.env` is gitignored)
-- Keep the repo clean: generated artifacts are in `.gitignore`
-- **DO NOT add comments to the code** - The codebase intentionally avoids comments. Code should be self-documenting through clear naming and structure. Do not add inline comments, block comments, or documentation comments unless explicitly requested.
+- Handle errors gracefully with user-friendly English messages.
+- Never commit secrets, tokens, or local-only planning/agent files
+  (verified in `.gitignore`).
+- Keep the repo clean: build outputs (`dist`, `dist-release`,
+  `src-tauri/target`, `crates/*/target`) are gitignored.
+- **DO NOT add comments to the code** - The codebase intentionally avoids
+  comments. Code should be self-documenting through clear naming and
+  structure. Do not add inline comments, block comments, or documentation
+  comments unless explicitly requested.
 
 ### Priority Labels
 
@@ -257,24 +315,32 @@ src-tauri/src/database.rs  # AppDatabase CRUD/cache/playtime tests (in-memory)
 - **P1**: High - important feature or significant bug
 - **P2**: Medium - nice to have, can wait
 
-### Proposed Roadmap (NOT Current State)
+### Active Migration Roadmap (`feature/nsh-migration`)
 
-The following directions have been floated but are NOT approved and NOT
-reflected in the code. Do not start any of them without explicit user
-approval; docs above describe the code as it is.
+Approved build order for the Tauri -> NSH `v0.10.1` migration:
 
-- Evaluate a frontend migration from SolidJS to React (`react`,
-  `react-dom`, `@tabler/icons-react`). Would require replacing every
-  `@tabler/icons-solidjs` import, all SolidJS primitives, and the Vite plugin.
-- Evaluate adding a `tsc` typecheck gate in front of `vite build`
-  (`tsc -b && vite build`).
+1. `core-backend` *(in progress)* - Tauri-free `crates/poketto-core` +
+   thin `src-tauri` coexistence adapter.
+2. `nsh-bridge` - NSH `v0.10.1` mixed host (`nsh.json`) +
+   `ext/poketto-native` `nshm` bridge + `Callback` events + dialogs.
+3. `ui-foundation` - Poketto theme tokens, bundled fonts, Tabler SVG
+   layer, reactive stores, custom `<TitleBar>`, shared controls, `utils/`.
+4. `library-flow`, `detail-integrations`, `settings-and-logs` - Full UI
+   feature parity with headless `nsh test` coverage.
+5. `updater-and-release` - GitHub Releases check + manual download
+   fallback, desktop `nsh package` release script, removal of legacy
+   Tauri/SolidJS files, and final `AGENTS.md` cleanup.
+
+Deferred to V2 (out of scope for V1 migration): signed native
+`nsh_updater` (`.nshpkg`), macOS, iOS, Android, and Web targets.
 
 ## Git Workflow
 
 ### Branch Strategy
 
-- `main` - stable release branch
-- Feature branches: `feature/<name>`
+- `main` - stable release branch (remains on Tauri until NSH cutover PR)
+- Feature branches: `feature/<name>` (current migration:
+  `feature/nsh-migration`)
 - Bug fixes: `fix/<name>`
 
 ### Commit Message Format (English only)
@@ -292,13 +358,15 @@ Types: `feat`, `fix`, `docs`, `refactor`, `chore`, `test`
 - Commit AND push every finished task; a task is finished only when its
   verification gates are green. NEVER end a task with uncommitted work
   still in the tree.
-- One task = one commit on the current branch (`git add` only that
-  task's files; leave unrelated worktree changes alone).
+- One task = one commit on the current branch (`git add` only that task's
+  tracked files; never commit gitignored local docs).
 - NEVER commit or push failing work (red check, test, clippy, or fmt).
 - Push to the branch's upstream (`git push`) right after committing so
   the remote always mirrors completed work.
 
-### Release Flow (New Version)
+### Release Flow (Current Tauri Releases on `main`)
+
+*(Updated to `nsh package` in `updater-and-release` once cutover lands.)*
 
 1. Bump `version` in `package.json`, `src-tauri/tauri.conf.json`,
    `src-tauri/Cargo.toml`; `cargo check`, commit, push.
@@ -307,13 +375,6 @@ Types: `feat`, `fix`, `docs`, `refactor`, `chore`, `test`
    IMPORTANT_NOTES='**Highlights**
    - <user-facing change per line>' bash scripts/release-local.sh --cleanup
    ```
-   The script builds Linux (AppImage, deb, rpm, portable tar.xz) and
-   Windows (NSIS setup, portable zip), renames to
-   `Poketto-<version>-<os>-x64.<ext>`, signs updater artifacts with
-   `~/.tauri/poketto.key` (`--no-sign` fallback with a warning), merges
-   `latest.json` for both platforms, tags `v<version>`, uploads to the
-   GitHub Release (generated notes + highlights + download
-   recommendation), then deletes `dist-release/` and `src-tauri/target/`.
 3. Verify: `gh release view v<version>` lists 7 assets; `latest.json`
    parses with both platform URLs returning 200. Back up
    `~/.tauri/poketto.key`: losing it breaks future auto-updates.
@@ -323,7 +384,9 @@ Types: `feat`, `fix`, `docs`, `refactor`, `chore`, `test`
 ### Pull Request Guidelines (English only)
 
 1. Create feature branch from `main`
-2. Make changes, verify with `npm test` and `cargo test` (in `src-tauri/`)
+2. Make changes, verify with `cargo test` (`crates/poketto-core` and
+   `src-tauri` while coexisting) and frontend tests (`npm test` /
+   `nsh test`)
 3. Commit with descriptive messages
 4. Push and create PR via GitHub
 5. Link related issues
