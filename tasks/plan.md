@@ -47,7 +47,7 @@ Task 1 (models, error, events)
 
 ### Phase 1: Crate Scaffold & Core Primitives
 - [x] Task 1 `[TDD]`: Scaffold `crates/poketto-core` with `models`, `error`, and `events`
-- [ ] Task 2 `[TDD]`: Implement `DataPaths`, `AppDatabase`, and path-injectable atomic JSON stores
+- [x] Task 2 `[TDD]`: Implement `DataPaths`, `AppDatabase`, and path-injectable atomic JSON stores
 - [ ] Task 3 `[TDD]`: Implement Tauri-free 5 MiB rotating file logger and log reader
 
 ### Checkpoint: Phase 1 (Primitives & Persistence)

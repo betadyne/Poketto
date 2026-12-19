@@ -35,14 +35,14 @@ Source spec: [spec/SPEC-core-backend.md](../spec/SPEC-core-backend.md)
 **Description:** Add `DataPaths` (defaulting to `<data_local_dir>/Poketto` with `log_path` at `<data_local_dir>/Poketto/logs/Poketto.log`, plus `DataPaths::for_dir`) and port `database.rs` (SQLite `AppDatabase`, WAL/FK pragmas, `named_params!`, `conn.transaction()?`, atomic JSON writes, `create_http_client`) so all file operations accept explicit paths for isolated testing while keeping default helpers 100% backwards-compatible.
 
 **Acceptance criteria:**
-- [ ] `DataPaths::for_dir(temp)` isolates `poketto.db`, `settings.json`, `daily_playtime.json`, `games.json`, and `logs/Poketto.log` without touching `~/.local/share/Poketto`
-- [ ] `AppDatabase::open_at_with_legacy` imports legacy `games.json` exactly once via `schema_meta`, and all existing CRUD, playtime session, and VNDB cache tests pass
-- [ ] `save_settings_at` / `load_settings_at` and `record_daily_playtime_at` / `load_daily_playtime_at` persist atomically and fall back to defaults on missing/corrupt files
+- [x] `DataPaths::for_dir(temp)` isolates `poketto.db`, `settings.json`, `daily_playtime.json`, `games.json`, and `logs/Poketto.log` without touching `~/.local/share/Poketto`
+- [x] `AppDatabase::open_at_with_legacy` imports legacy `games.json` exactly once via `schema_meta`, and all existing CRUD, playtime session, and VNDB cache tests pass
+- [x] `save_settings_at` / `load_settings_at` and `record_daily_playtime_at` / `load_daily_playtime_at` persist atomically and fall back to defaults on missing/corrupt files
 
 **Verification:**
-- [ ] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml database`
-- [ ] Build succeeds: `cargo check --manifest-path crates/poketto-core/Cargo.toml --all-features`
-- [ ] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
+- [x] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml database`
+- [x] Build succeeds: `cargo check --manifest-path crates/poketto-core/Cargo.toml --all-features`
+- [x] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
 
 **Dependencies:** Task 1
 
