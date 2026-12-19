@@ -40,11 +40,17 @@ Progress
 src-tauri/WixTools
 src-tauri/NSIS
 
-# Agent tooling secrets
-tools/agents/.env
-tools/agents/*.env
-
-# Private planning docs (local only, never commit)
+# Private planning docs & local agent tooling (local only, never commit)
 PRD.md
+SPEC.md
+SPEC-*.md
+/spec/
+/tasks/
+/tools/
+skills-lock.json
 .agents/
 .claude/
+.gemini/
+.codex/
+.cursor/
+CLAUDE.md
