@@ -24,7 +24,6 @@ tauri = { version = "2.10", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2.6"
 tauri-plugin-fs = "2.4.4"
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "process", "macros"] }
 specta = { version = "=2.0.0-rc.25", features = ["derive"] }
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
 specta-typescript = "=0.0.12"
@@ -32,7 +31,6 @@ tauri-plugin-shell = "2.3.3"
 tauri-plugin-updater = "2.10"
 tauri-plugin-process = "2.3.1"
 tauri-plugin-single-instance = "2.4.4"
-sysinfo = "0.39"
 
 [profile.dev]
 incremental = true

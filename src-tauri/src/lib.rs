@@ -1,20 +1,15 @@
 use std::sync::Arc;
 
-use poketto_core::database::{create_http_client, load_settings, AppDatabase};
 use poketto_core::events::{CoreEvent, EventSink};
 use poketto_core::{DataPaths, PokettoCore};
 use tauri::{Emitter, Manager};
 
-#[cfg(target_os = "linux")]
-pub use poketto_core::wine;
-pub use poketto_core::{database, discord, error, models, state};
+pub use poketto_core::{error, models};
 
 mod commands;
-mod steam_watch;
 
 use commands::*;
 use models::*;
-use state::AppState;
 
 struct TauriEventSink {
     app_handle: tauri::AppHandle,
@@ -39,17 +34,6 @@ impl EventSink for TauriEventSink {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app_db = match AppDatabase::open() {
-        Ok(db) => db,
-        Err(e) => {
-            log::error!("Failed to open database, falling back to in-memory storage: {e}");
-            AppDatabase::open_in_memory().expect("in-memory database must open")
-        }
-    };
-
-    let http_client = create_http_client();
-    let state = AppState::new(load_settings(), http_client);
-
     let builder = tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             init_app,
@@ -135,8 +119,6 @@ pub fn run() {
             }
         }))
         .invoke_handler(builder.invoke_handler())
-        .manage(state)
-        .manage(app_db)
         .setup(move |app| {
             builder.mount_events(app);
             app.handle().plugin(
@@ -156,18 +138,7 @@ pub fn run() {
             let runtime = tauri::async_runtime::handle().inner().clone();
             let core = Arc::new(PokettoCore::new(paths, event_sink, runtime));
             core.start_wine_scan_background();
-            app.manage(Arc::clone(&core));
-
-            let app_handle = app.handle().clone();
-            std::thread::spawn(move || {
-                #[cfg(target_os = "linux")]
-                let versions = wine::get_all_wine_versions();
-                #[cfg(not(target_os = "linux"))]
-                let versions = Vec::new();
-                let count = versions.len();
-                *app_handle.state::<AppState>().wine_versions.lock() = versions;
-                log::info!("Wine runner scan finished: {count} versions");
-            });
+            app.manage(core);
             Ok(())
         })
         .on_window_event(|window, event| {

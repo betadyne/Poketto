@@ -2971,7 +2971,6 @@ dependencies = [
  "serde_json",
  "specta",
  "specta-typescript",
- "sysinfo",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -2982,7 +2981,6 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-specta",
- "tokio",
 ]
 
 [[package]]
