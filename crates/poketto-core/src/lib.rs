@@ -4,6 +4,7 @@ pub mod error;
 pub mod events;
 pub mod logging;
 pub mod models;
+pub mod services;
 pub mod state;
 pub mod steam_watch;
 #[cfg(target_os = "linux")]
