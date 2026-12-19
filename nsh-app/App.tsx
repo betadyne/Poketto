@@ -1,9 +1,15 @@
-import { mount, signal, Text, View } from "nsh";
+import { host, mount, signal, Text, View } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { PokettoClient } from "poketto-native";
 
 function PokettoApp() {
-  const client = PokettoClient.openDefault();
+  const paramDataDir =
+    typeof host.params.dataDir === "string" && host.params.dataDir.trim().length > 0
+      ? host.params.dataDir
+      : null;
+  const client = paramDataDir
+    ? PokettoClient.openAt(paramDataDir)
+    : PokettoClient.openDefault();
   client.initApp();
   client.initFileLogger();
   client.startWineScanBackground();
