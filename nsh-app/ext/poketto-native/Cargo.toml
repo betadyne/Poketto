@@ -8,4 +8,6 @@ publish = false
 
 [dependencies]
 nsh-core = "0.10.1"
+parking_lot = "0.12"
 poketto-core = { path = "../../../crates/poketto-core" }
+tokio = { version = "1", features = ["sync", "rt-multi-thread"] }

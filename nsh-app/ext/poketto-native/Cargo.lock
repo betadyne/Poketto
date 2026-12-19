@@ -1407,7 +1407,9 @@ name = "poketto-native"
 version = "0.1.0"
 dependencies = [
  "nsh-core",
+ "parking_lot",
  "poketto-core",
+ "tokio",
 ]
 
 [[package]]
