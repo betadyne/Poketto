@@ -1,21 +1,48 @@
+use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
 
-use nsh_core::prelude::{CallCx, Callback, JsError, Stop, class};
+use nsh_core::prelude::{CallCx, Callback, Instance, JsError, Stop, class};
+use poketto_core::error::AppResult;
 use poketto_core::models::GameMetadata;
 use poketto_core::{DataPaths, PokettoCore};
 
 use crate::dto::{
-    AppSettingsDto, GameExitedDto, GameMetadataDto, PlaytimeUpdatedDto, WineSettingsDto,
+    AppSettingsDto, GameExitedDto, GameMetadataDto, PlaytimeUpdatedDto, VndbAuthInfoDto,
+    VndbCharacterDto, VndbSearchResultDto, VndbUserListItemDto, VndbVnDetailDto, WineSettingsDto,
     WineVersionDto,
 };
-use crate::errors::app_error_to_js;
+use crate::errors::{app_error_to_js, join_error_to_js};
 use crate::events::{NshEventSink, subscribe_game_exited, subscribe_playtime_updated};
 
 #[class]
 pub struct PokettoClient {
     core: Arc<PokettoCore>,
     sink: Arc<NshEventSink>,
+}
+
+fn clone_core(this: &Instance<PokettoClient>) -> Result<Arc<PokettoCore>, JsError> {
+    if this.is_disposed() {
+        return Err(JsError::Type("PokettoClient has been disposed".into()));
+    }
+    Ok(this.with(|client| Arc::clone(&client.core)))
+}
+
+pub(crate) async fn run_on_core<T, F, Fut>(core: Arc<PokettoCore>, f: F) -> Result<T, JsError>
+where
+    T: Send + 'static,
+    F: FnOnce(Arc<PokettoCore>) -> Fut + Send + 'static,
+    Fut: Future<Output = AppResult<T>> + Send + 'static,
+{
+    let handle = core.watch_context().runtime.clone();
+    let task_core = Arc::clone(&core);
+    let result = handle
+        .spawn(async move { f(task_core).await })
+        .await
+        .map_err(join_error_to_js)?
+        .map_err(app_error_to_js);
+    drop(core);
+    result
 }
 
 impl PokettoClient {
@@ -157,6 +184,107 @@ impl PokettoClient {
 
     pub fn clear_all_cache(&self) -> Result<(), JsError> {
         self.core.clear_all_cache().map_err(app_error_to_js)
+    }
+
+    pub async fn search_vndb(
+        this: Instance<Self>,
+        query: String,
+    ) -> Result<Vec<VndbSearchResultDto>, JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(core, move |c| async move { c.search_vndb(&query).await })
+            .await
+            .map(|items| items.into_iter().map(Into::into).collect())
+    }
+
+    pub async fn fetch_vndb_detail(
+        this: Instance<Self>,
+        vndb_id: String,
+        force_refresh: Option<bool>,
+    ) -> Result<VndbVnDetailDto, JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(core, move |c| async move {
+            c.fetch_vndb_detail(&vndb_id, force_refresh).await
+        })
+        .await
+        .map(Into::into)
+    }
+
+    pub async fn fetch_vndb_characters(
+        this: Instance<Self>,
+        vndb_id: String,
+        force_refresh: Option<bool>,
+    ) -> Result<Vec<VndbCharacterDto>, JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(core, move |c| async move {
+            c.fetch_vndb_characters(&vndb_id, force_refresh).await
+        })
+        .await
+        .map(|items| items.into_iter().map(Into::into).collect())
+    }
+
+    pub async fn vndb_auth_check(this: Instance<Self>) -> Result<VndbAuthInfoDto, JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(core, move |c| async move { c.vndb_auth_check().await })
+            .await
+            .map(Into::into)
+    }
+
+    pub async fn vndb_get_user_vn(
+        this: Instance<Self>,
+        vndb_id: String,
+    ) -> Result<Option<VndbUserListItemDto>, JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(
+            core,
+            move |c| async move { c.vndb_get_user_vn(&vndb_id).await },
+        )
+        .await
+        .map(|item| item.map(Into::into))
+    }
+
+    pub async fn vndb_set_status(
+        this: Instance<Self>,
+        vndb_id: String,
+        label_id: i32,
+    ) -> Result<(), JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(core, move |c| async move {
+            c.vndb_set_status(&vndb_id, label_id).await
+        })
+        .await
+    }
+
+    pub async fn vndb_set_vote(
+        this: Instance<Self>,
+        vndb_id: String,
+        vote: i32,
+    ) -> Result<(), JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(core, move |c| async move {
+            c.vndb_set_vote(&vndb_id, vote).await
+        })
+        .await
+    }
+
+    pub async fn vndb_remove_vote(this: Instance<Self>, vndb_id: String) -> Result<(), JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(
+            core,
+            move |c| async move { c.vndb_remove_vote(&vndb_id).await },
+        )
+        .await
+    }
+
+    pub async fn refresh_wine_versions(
+        this: Instance<Self>,
+    ) -> Result<Vec<WineVersionDto>, JsError> {
+        let core = clone_core(&this)?;
+        run_on_core(
+            core,
+            move |c| async move { c.refresh_wine_versions().await },
+        )
+        .await
+        .map(|items| items.into_iter().map(Into::into).collect())
     }
 
     pub fn launch_game(&self, id: String) -> Result<(), JsError> {
@@ -673,6 +801,175 @@ mod tests {
         );
 
         drop(client);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    struct ThreadWaker(std::thread::Thread);
+
+    impl std::task::Wake for ThreadWaker {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+
+    fn block_on_non_tokio<F: Future>(fut: F) -> F::Output {
+        let waker = std::task::Waker::from(Arc::new(ThreadWaker(std::thread::current())));
+        let mut cx = std::task::Context::from_waker(&waker);
+        let mut fut = std::pin::pin!(fut);
+        loop {
+            match fut.as_mut().poll(&mut cx) {
+                std::task::Poll::Ready(value) => return value,
+                std::task::Poll::Pending => std::thread::park(),
+            }
+        }
+    }
+
+    #[test]
+    fn test_run_on_core_dispatches_from_non_tokio_thread_and_maps_errors() {
+        assert!(tokio::runtime::Handle::try_current().is_err());
+        let (dir, client) = open_temp_client("run-on-core");
+        let core = Arc::clone(client.core());
+
+        let value = block_on_non_tokio(run_on_core(Arc::clone(&core), |_c| async move {
+            let n = tokio::task::spawn_blocking(|| 42u32)
+                .await
+                .expect("blocking task");
+            Ok(n)
+        }))
+        .expect("run_on_core ok");
+        assert_eq!(value, 42);
+
+        let auth_err = block_on_non_tokio(run_on_core(Arc::clone(&core), |_c| async move {
+            Err::<(), _>(poketto_core::error::AppError::AuthRequired(
+                "no token".into(),
+            ))
+        }))
+        .expect_err("auth error expected");
+        assert_eq!(auth_err.code(), Some("AuthRequired"));
+        assert_eq!(auth_err.message(), "no token");
+
+        let join_err = block_on_non_tokio(run_on_core(core, |_c| async move {
+            panic!("boom");
+            #[allow(unreachable_code)]
+            Ok::<(), poketto_core::error::AppError>(())
+        }))
+        .expect_err("panic must map to JoinError");
+        assert_eq!(join_err.code(), Some("Internal"));
+
+        drop(client);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_clone_core_rejects_disposed_instance() {
+        let (dir, client) = open_temp_client("disposed");
+        let instance = Instance::new(client);
+
+        assert!(clone_core(&instance).is_ok());
+        instance.dispose();
+
+        let err = match clone_core(&instance) {
+            Ok(_) => panic!("disposed instance must fail"),
+            Err(err) => err,
+        };
+        assert!(matches!(err, JsError::Type(_)));
+
+        let call_err = block_on_non_tokio(PokettoClient::vndb_auth_check(instance))
+            .expect_err("async method on disposed instance must reject");
+        assert!(matches!(call_err, JsError::Type(_)));
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_async_vndb_cache_hits_auth_guards_and_wine_refresh_offline() {
+        assert!(tokio::runtime::Handle::try_current().is_err());
+        let (dir, client) = open_temp_client("async-offline");
+
+        {
+            let state = client.core().state();
+            state
+                .vn_mem_cache
+                .lock()
+                .insert("v42".to_string(), sample_detail("v42", "Cached VN"));
+            let mut ch = sample_character("c42", "Cached Heroine");
+            ch.sex = Some(vec![None, Some("f".to_string())]);
+            state
+                .char_mem_cache
+                .lock()
+                .insert("v42".to_string(), vec![ch]);
+        }
+
+        let instance = Instance::new(client);
+
+        let detail = block_on_non_tokio(PokettoClient::fetch_vndb_detail(
+            instance.clone(),
+            "v42".to_string(),
+            Some(false),
+        ))
+        .expect("cached detail");
+        assert_eq!(detail.id, "v42");
+        assert_eq!(detail.title, "Cached VN");
+
+        let chars = block_on_non_tokio(PokettoClient::fetch_vndb_characters(
+            instance.clone(),
+            "v42".to_string(),
+            None,
+        ))
+        .expect("cached characters");
+        assert_eq!(chars.len(), 1);
+        assert_eq!(chars[0].sex, Some(vec![None, Some("f".to_string())]));
+
+        assert_eq!(
+            block_on_non_tokio(PokettoClient::vndb_auth_check(instance.clone()))
+                .expect_err("auth required")
+                .code(),
+            Some("AuthRequired")
+        );
+        assert_eq!(
+            block_on_non_tokio(PokettoClient::vndb_get_user_vn(
+                instance.clone(),
+                "v42".to_string()
+            ))
+            .expect_err("auth required")
+            .code(),
+            Some("AuthRequired")
+        );
+        assert_eq!(
+            block_on_non_tokio(PokettoClient::vndb_set_status(
+                instance.clone(),
+                "v42".to_string(),
+                1
+            ))
+            .expect_err("auth required")
+            .code(),
+            Some("AuthRequired")
+        );
+        assert_eq!(
+            block_on_non_tokio(PokettoClient::vndb_set_vote(
+                instance.clone(),
+                "v42".to_string(),
+                80
+            ))
+            .expect_err("auth required")
+            .code(),
+            Some("AuthRequired")
+        );
+        assert_eq!(
+            block_on_non_tokio(PokettoClient::vndb_remove_vote(
+                instance.clone(),
+                "v42".to_string()
+            ))
+            .expect_err("auth required")
+            .code(),
+            Some("AuthRequired")
+        );
+
+        let versions = block_on_non_tokio(PokettoClient::refresh_wine_versions(instance.clone()))
+            .expect("wine refresh runs on core tokio runtime");
+        let _ = versions;
+
+        instance.dispose();
         fs::remove_dir_all(&dir).ok();
     }
 }
