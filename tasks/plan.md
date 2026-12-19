@@ -56,7 +56,7 @@ Task 1 (models, error, events)
 
 ### Phase 2: State, Integrations & Process Watcher
 - [x] Task 4 `[TDD]`: Port `state.rs` and `discord.rs` into `poketto-core`
-- [ ] Task 5 `[TDD]`: Port `wine/` prefix, classification, and Steam runtime modules
+- [x] Task 5 `[TDD]`: Port `wine/` prefix, classification, and Steam runtime modules
 - [ ] Task 6 `[TDD]`: Port `wine/` binary detection and runner scanning modules
 - [ ] Task 7 `[TDD]`: Port `steam_watch.rs` onto `EventSink`, `DataPaths`, and `tokio::runtime::Handle`
 

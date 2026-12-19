@@ -5,6 +5,8 @@ pub mod events;
 pub mod logging;
 pub mod models;
 pub mod state;
+#[cfg(target_os = "linux")]
+pub mod wine;
 
 use std::path::{Path, PathBuf};
 

@@ -115,12 +115,12 @@ Source spec: [spec/SPEC-core-backend.md](../spec/SPEC-core-backend.md)
 **Description:** Port the Linux-gated Wine/Proton pure logic modules (`classify.rs`, `prefix.rs`, `steam.rs`) and `wine/mod.rs` into `crates/poketto-core/src/wine/`, keeping all `#[cfg(target_os = "linux")]` boundaries and migrating all existing unit tests.
 
 **Acceptance criteria:**
-- [ ] `classify_wine_type`, `format_version_name`, `get_default_prefix_path` (VNDB ID sanitization & UUID fallback), `get_global_prefix_path`, `ensure_prefix_exists`, and Steam VDF/runtime helpers match existing behavior
-- [ ] All migrated `classify`, `prefix`, and `steam` tests pass
+- [x] `classify_wine_type`, `format_version_name`, `get_default_prefix_path` (VNDB ID sanitization & UUID fallback), `get_global_prefix_path`, `ensure_prefix_exists`, and Steam VDF/runtime helpers match existing behavior
+- [x] All migrated `classify`, `prefix`, and `steam` tests pass
 
 **Verification:**
-- [ ] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml wine`
-- [ ] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
+- [x] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml wine`
+- [x] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
 
 **Dependencies:** Task 1
 
