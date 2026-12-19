@@ -2965,13 +2965,8 @@ dependencies = [
 name = "poketto"
 version = "0.1.6-beta"
 dependencies = [
- "chrono",
- "dirs",
- "discord-rich-presence",
  "log",
- "parking_lot",
- "reqwest",
- "rusqlite",
+ "poketto-core",
  "serde",
  "serde_json",
  "specta",
@@ -2987,6 +2982,24 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-specta",
+ "tokio",
+]
+
+[[package]]
+name = "poketto-core"
+version = "0.1.6-beta"
+dependencies = [
+ "chrono",
+ "dirs",
+ "discord-rich-presence",
+ "log",
+ "parking_lot",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "specta",
+ "sysinfo",
  "thiserror 2.0.20",
  "tokio",
  "uuid 1.26.0",

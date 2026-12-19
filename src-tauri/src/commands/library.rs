@@ -1,76 +1,37 @@
-use std::path::PathBuf;
-use tauri::State;
-use uuid::Uuid;
+use std::sync::Arc;
 
-use crate::database::AppDatabase;
+use poketto_core::PokettoCore;
+use tauri::State;
+
 use crate::error::AppResult;
 use crate::models::GameMetadata;
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_all_games(db: State<AppDatabase>) -> Vec<GameMetadata> {
-    match db.get_all_games() {
-        Ok(games) => games,
-        Err(e) => {
-            log::error!("Failed to load games from database: {e}");
-            Vec::new()
-        }
-    }
+pub fn get_all_games(core: State<Arc<PokettoCore>>) -> Vec<GameMetadata> {
+    core.get_all_games()
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn add_local_game(path: String, db: State<AppDatabase>) -> AppResult<GameMetadata> {
-    let path_buf = PathBuf::from(&path);
-    let title = path_buf
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("Unknown Game")
-        .to_string();
-
-    let game = GameMetadata {
-        id: Uuid::new_v4().to_string(),
-        title,
-        path,
-        vndb_id: None,
-        steam_app_id: None,
-        discord_status: None,
-        cover_url: None,
-        play_time: 0,
-        is_finished: false,
-        last_played: None,
-        is_hidden: false,
-        show_spoilers: false,
-        game_type: None,
-        wine_settings: None,
-        custom_presence: None,
-    };
-
-    db.insert_game(&game)?;
-
-    Ok(game)
+pub fn add_local_game(path: String, core: State<Arc<PokettoCore>>) -> AppResult<GameMetadata> {
+    core.add_local_game(path)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn remove_game(id: String, db: State<AppDatabase>) -> AppResult<()> {
-    db.delete_game(&id)?;
-    Ok(())
+pub fn remove_game(id: String, core: State<Arc<PokettoCore>>) -> AppResult<()> {
+    core.remove_game(&id)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn update_game(game: GameMetadata, db: State<AppDatabase>) -> AppResult<()> {
-    db.update_game(&game)?;
-    Ok(())
+pub fn update_game(game: GameMetadata, core: State<Arc<PokettoCore>>) -> AppResult<()> {
+    core.update_game(&game)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn set_game_hidden(id: String, hidden: bool, db: State<AppDatabase>) -> AppResult<()> {
-    if let Some(mut game) = db.get_game_by_id(&id)? {
-        game.is_hidden = hidden;
-        db.update_game(&game)?;
-    }
-    Ok(())
+pub fn set_game_hidden(id: String, hidden: bool, core: State<Arc<PokettoCore>>) -> AppResult<()> {
+    core.set_game_hidden(&id, hidden)
 }

@@ -1,60 +1,45 @@
+use std::sync::Arc;
+
+use poketto_core::PokettoCore;
 use tauri::State;
 
-use crate::database::save_settings;
 use crate::error::AppResult;
 use crate::models::AppSettings;
-use crate::state::AppState;
 
 #[tauri::command]
 #[specta::specta]
-pub fn init_app() {}
-
-#[tauri::command]
-#[specta::specta]
-pub fn get_settings(state: State<AppState>) -> AppSettings {
-    state.settings.lock().clone()
+pub fn init_app(core: State<Arc<PokettoCore>>) {
+    core.init_app();
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn save_vndb_token(token: String, state: State<AppState>) -> AppResult<()> {
-    let mut settings = state.settings.lock();
-    settings.vndb_token = Some(token);
-    save_settings(&settings)?;
-    Ok(())
+pub fn get_settings(core: State<Arc<PokettoCore>>) -> AppSettings {
+    core.get_settings()
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn clear_vndb_token(state: State<AppState>) -> AppResult<()> {
-    let mut settings = state.settings.lock();
-    settings.vndb_token = None;
-    settings.vndb_user_id = None;
-    save_settings(&settings)?;
-    Ok(())
+pub fn save_vndb_token(token: String, core: State<Arc<PokettoCore>>) -> AppResult<()> {
+    core.save_vndb_token(token)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn set_blur_nsfw(blur: bool, state: State<AppState>) -> AppResult<()> {
-    let mut settings = state.settings.lock();
-    settings.blur_nsfw = blur;
-    save_settings(&settings)?;
-    Ok(())
+pub fn clear_vndb_token(core: State<Arc<PokettoCore>>) -> AppResult<()> {
+    core.clear_vndb_token()
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn set_discord_rpc_enabled(enabled: bool, state: State<AppState>) -> AppResult<()> {
-    let mut settings = state.settings.lock();
-    settings.discord_rpc_enabled = enabled;
+pub fn set_blur_nsfw(blur: bool, core: State<Arc<PokettoCore>>) -> AppResult<()> {
+    core.set_blur_nsfw(blur)
+}
 
-    if !enabled {
-        let _ = state.discord_rpc.clear_activity();
-    }
-
-    save_settings(&settings)?;
-    Ok(())
+#[tauri::command]
+#[specta::specta]
+pub fn set_discord_rpc_enabled(enabled: bool, core: State<Arc<PokettoCore>>) -> AppResult<()> {
+    core.set_discord_rpc_enabled(enabled)
 }
 
 #[tauri::command]
@@ -63,19 +48,7 @@ pub fn set_discord_rpc_buttons(
     vndb_game: bool,
     vndb_profile: bool,
     github: bool,
-    state: State<AppState>,
+    core: State<Arc<PokettoCore>>,
 ) -> AppResult<()> {
-    let active_count = [vndb_game, vndb_profile, github].iter().filter(|&&x| x).count();
-    if active_count > 2 {
-        return Err(crate::error::AppError::Validation(
-            "Maximum 2 Discord buttons can be active".to_string(),
-        ));
-    }
-
-    let mut settings = state.settings.lock();
-    settings.discord_btn_vndb_game = vndb_game;
-    settings.discord_btn_vndb_profile = vndb_profile;
-    settings.discord_btn_github = github;
-    save_settings(&settings)?;
-    Ok(())
+    core.set_discord_rpc_buttons(vndb_game, vndb_profile, github)
 }

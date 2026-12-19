@@ -1,20 +1,41 @@
-use database::{create_http_client, load_settings, record_daily_playtime, AppDatabase};
-use parking_lot::Mutex;
-use std::collections::HashMap;
-use tauri::Manager;
+use std::sync::Arc;
+
+use poketto_core::database::{create_http_client, load_settings, AppDatabase};
+use poketto_core::events::{CoreEvent, EventSink};
+use poketto_core::{DataPaths, PokettoCore};
+use tauri::{Emitter, Manager};
+
+#[cfg(target_os = "linux")]
+pub use poketto_core::wine;
+pub use poketto_core::{database, discord, error, models, state};
 
 mod commands;
-mod database;
-mod discord;
-mod error;
-mod models;
-mod state;
 mod steam_watch;
-mod wine;
 
 use commands::*;
 use models::*;
 use state::AppState;
+
+struct TauriEventSink {
+    app_handle: tauri::AppHandle,
+}
+
+impl EventSink for TauriEventSink {
+    fn emit(&self, event: CoreEvent) {
+        match event {
+            CoreEvent::GameExited(payload) => {
+                if let Err(e) = self.app_handle.emit("game-exited", payload) {
+                    log::error!("Failed to emit game-exited event: {e}");
+                }
+            }
+            CoreEvent::PlaytimeUpdated(payload) => {
+                if let Err(e) = self.app_handle.emit("playtime-updated", payload) {
+                    log::error!("Failed to emit playtime-updated event: {e}");
+                }
+            }
+        }
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -27,16 +48,7 @@ pub fn run() {
     };
 
     let http_client = create_http_client();
-
-    let state = AppState {
-        running_game: Mutex::new(None),
-        settings: Mutex::new(load_settings()),
-        vn_mem_cache: Mutex::new(HashMap::new()),
-        char_mem_cache: Mutex::new(HashMap::new()),
-        wine_versions: Mutex::new(Vec::new()),
-        http_client,
-        discord_rpc: discord::DiscordRpc::new(),
-    };
+    let state = AppState::new(load_settings(), http_client);
 
     let builder = tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
@@ -132,6 +144,20 @@ pub fn run() {
                     .level(log::LevelFilter::Info)
                     .build(),
             )?;
+            let log_path = app
+                .path()
+                .app_log_dir()
+                .map(|dir| dir.join("Poketto.log"))
+                .unwrap_or_else(|_| DataPaths::default().log_path);
+            let paths = DataPaths::default().with_log_path(log_path);
+            let event_sink: Arc<dyn EventSink> = Arc::new(TauriEventSink {
+                app_handle: app.handle().clone(),
+            });
+            let runtime = tauri::async_runtime::handle().inner().clone();
+            let core = Arc::new(PokettoCore::new(paths, event_sink, runtime));
+            core.start_wine_scan_background();
+            app.manage(Arc::clone(&core));
+
             let app_handle = app.handle().clone();
             std::thread::spawn(move || {
                 #[cfg(target_os = "linux")]
@@ -146,22 +172,8 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
-                let running = {
-                    let state: tauri::State<AppState> = window.state();
-                    let taken = state.running_game.lock().take();
-                    taken
-                };
-                if let Some(running) = running {
-                    let db: tauri::State<AppDatabase> = window.state();
-                    let seconds =
-                        running.start_time.elapsed().as_secs().min(i64::MAX as u64) as i64;
-                    let game_id = running.id.clone();
-                    if db.add_playtime(&game_id, seconds).is_ok() {
-                        record_daily_playtime(&game_id, seconds.max(0) as u64 / 60);
-                        log::info!(
-                            "Flushed running session on exit: game={game_id} seconds={seconds}"
-                        );
-                    }
+                if let Some(core) = window.try_state::<Arc<PokettoCore>>() {
+                    core.flush_running_session_on_exit();
                 }
             }
         })
