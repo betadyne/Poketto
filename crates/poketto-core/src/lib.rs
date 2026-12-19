@@ -5,6 +5,7 @@ pub mod events;
 pub mod logging;
 pub mod models;
 pub mod state;
+pub mod steam_watch;
 #[cfg(target_os = "linux")]
 pub mod wine;
 
