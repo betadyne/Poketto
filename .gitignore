@@ -5,6 +5,7 @@ node_modules
 dist
 dist-release
 src-tauri/target
+crates/*/target
 src-tauri/gen/schemas
 
 # Logs

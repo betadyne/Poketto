@@ -8,14 +8,14 @@ Source spec: [spec/SPEC-core-backend.md](../spec/SPEC-core-backend.md)
 **Description:** Create the Tauri-free `crates/poketto-core` library crate with pinned dependencies matching `src-tauri/Cargo.toml` and an optional `specta` Cargo feature. Using Red-Green-Refactor, implement `models.rs` (domain types with `#[cfg_attr(feature = "specta", derive(specta::Type))]`), `error.rs` (`AppError`, `AppResult`, `kind()`, `message()`), and `events.rs` (`CoreEvent`, `EventSink`, `NoopEventSink`), migrating all existing `models` and `error` tests.
 
 **Acceptance criteria:**
-- [ ] `crates/poketto-core/Cargo.toml` compiles both with default features (no `specta`, no `tauri`, no `nsh`) and with `--features specta`
-- [ ] `AppError::kind()` and `AppError::message()` cover all 9 variants while preserving existing `Display`, `From`, and `Serialize` behavior
-- [ ] `CoreEvent` (`GameExited`, `PlaytimeUpdated`) and `EventSink` trait + `NoopEventSink` are exported and tested with a recording sink
+- [x] `crates/poketto-core/Cargo.toml` compiles both with default features (no `specta`, no `tauri`, no `nsh`) and with `--features specta`
+- [x] `AppError::kind()` and `AppError::message()` cover all 9 variants while preserving existing `Display`, `From`, and `Serialize` behavior
+- [x] `CoreEvent` (`GameExited`, `PlaytimeUpdated`) and `EventSink` trait + `NoopEventSink` are exported and tested with a recording sink
 
 **Verification:**
-- [ ] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml --all-features`
-- [ ] Build succeeds: `cargo check --manifest-path crates/poketto-core/Cargo.toml && cargo check --manifest-path crates/poketto-core/Cargo.toml --all-features`
-- [ ] Lint & fmt clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings && cargo fmt --manifest-path crates/poketto-core/Cargo.toml --check`
+- [x] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml --all-features`
+- [x] Build succeeds: `cargo check --manifest-path crates/poketto-core/Cargo.toml && cargo check --manifest-path crates/poketto-core/Cargo.toml --all-features`
+- [x] Lint & fmt clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings && cargo fmt --manifest-path crates/poketto-core/Cargo.toml --check`
 
 **Dependencies:** None
 
