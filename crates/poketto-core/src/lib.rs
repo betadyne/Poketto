@@ -1,6 +1,7 @@
 pub mod database;
 pub mod error;
 pub mod events;
+pub mod logging;
 pub mod models;
 
 use std::path::{Path, PathBuf};

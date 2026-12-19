@@ -14,7 +14,7 @@ specta = ["dep:specta"]
 [dependencies]
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
-log = "0.4"
+log = { version = "0.4", features = ["std"] }
 parking_lot = "0.12"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "http2"] }
 rusqlite = { version = "0.40", features = ["bundled"] }

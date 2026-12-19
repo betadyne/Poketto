@@ -59,14 +59,14 @@ Source spec: [spec/SPEC-core-backend.md](../spec/SPEC-core-backend.md)
 **Description:** Build `logging.rs` providing a Tauri-free `log::Log` file logger with `[YYYY-MM-DD][HH:MM:SS][<target>][<LEVEL>] <message>` formatting, 5 MiB (`5 * 1024 * 1024` bytes) rotation (`Poketto.log` -> `Poketto.log.1`), `init_file_logger`, and `read_log_file_at(path, limit)` tail reader. Write failing unit tests first using small byte thresholds to verify rotation deterministically.
 
 **Acceptance criteria:**
-- [ ] Formatted entries strictly match `[YYYY-MM-DD][HH:MM:SS][<target>][<LEVEL>] <message>`
-- [ ] Appending an entry that causes file size to exceed `max_bytes` rotates `Poketto.log` to `Poketto.log.1` (replacing prior `.1`) and writes the new entry to a fresh `Poketto.log`
-- [ ] `read_log_file_at` returns an empty list when the log file does not exist and slices the last `limit` lines when specified
+- [x] Formatted entries strictly match `[YYYY-MM-DD][HH:MM:SS][<target>][<LEVEL>] <message>`
+- [x] Appending an entry that causes file size to exceed `max_bytes` rotates `Poketto.log` to `Poketto.log.1` (replacing prior `.1`) and writes the new entry to a fresh `Poketto.log`
+- [x] `read_log_file_at` returns an empty list when the log file does not exist and slices the last `limit` lines when specified
 
 **Verification:**
-- [ ] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml logging`
-- [ ] Build succeeds: `cargo check --manifest-path crates/poketto-core/Cargo.toml`
-- [ ] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
+- [x] Tests pass: `cargo test --manifest-path crates/poketto-core/Cargo.toml logging`
+- [x] Build succeeds: `cargo check --manifest-path crates/poketto-core/Cargo.toml`
+- [x] Lint clean: `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings`
 
 **Dependencies:** Task 1, Task 2
 
@@ -79,10 +79,10 @@ Source spec: [spec/SPEC-core-backend.md](../spec/SPEC-core-backend.md)
 ---
 
 ## Checkpoint: After Tasks 1–3 (Primitives & Persistence)
-- [ ] `cargo test --manifest-path crates/poketto-core/Cargo.toml --all-features` passes
-- [ ] `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings` passes with zero warnings
-- [ ] `cargo fmt --manifest-path crates/poketto-core/Cargo.toml --check` is clean
-- [ ] `cargo tree --manifest-path crates/poketto-core/Cargo.toml` confirms zero `tauri` or `nsh` dependencies
+- [x] `cargo test --manifest-path crates/poketto-core/Cargo.toml --all-features` passes
+- [x] `cargo clippy --manifest-path crates/poketto-core/Cargo.toml --all-targets --all-features -- -D warnings` passes with zero warnings
+- [x] `cargo fmt --manifest-path crates/poketto-core/Cargo.toml --check` is clean
+- [x] `cargo tree --manifest-path crates/poketto-core/Cargo.toml` confirms zero `tauri` or `nsh` dependencies
 
 ---
 

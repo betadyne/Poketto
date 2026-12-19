@@ -48,11 +48,11 @@ Task 1 (models, error, events)
 ### Phase 1: Crate Scaffold & Core Primitives
 - [x] Task 1 `[TDD]`: Scaffold `crates/poketto-core` with `models`, `error`, and `events`
 - [x] Task 2 `[TDD]`: Implement `DataPaths`, `AppDatabase`, and path-injectable atomic JSON stores
-- [ ] Task 3 `[TDD]`: Implement Tauri-free 5 MiB rotating file logger and log reader
+- [x] Task 3 `[TDD]`: Implement Tauri-free 5 MiB rotating file logger and log reader
 
 ### Checkpoint: Phase 1 (Primitives & Persistence)
-- [ ] `crates/poketto-core` passes `cargo check` (default & `--all-features`), `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check`, and `cargo test --all-features`
-- [ ] `cargo tree --manifest-path crates/poketto-core/Cargo.toml` shows zero `tauri` or `nsh` dependencies
+- [x] `crates/poketto-core` passes `cargo check` (default & `--all-features`), `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check`, and `cargo test --all-features`
+- [x] `cargo tree --manifest-path crates/poketto-core/Cargo.toml` shows zero `tauri` or `nsh` dependencies
 
 ### Phase 2: State, Integrations & Process Watcher
 - [ ] Task 4 `[TDD]`: Port `state.rs` and `discord.rs` into `poketto-core`
